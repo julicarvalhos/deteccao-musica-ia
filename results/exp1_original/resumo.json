@@ -1,0 +1,48 @@
+{
+  "config": {
+    "N_REAL_TRACKS": 1500,
+    "N_FAKE_PER_ALGO": 200,
+    "SR": 16000,
+    "SEG_SECONDS": 10,
+    "SEGS_PER_TRACK": 3,
+    "OCSVM_NU": 0.05,
+    "SEED": 42,
+    "TEST_MODE": false,
+    "DEVICE": "cuda"
+  },
+  "contagens": {
+    "musicas_reais_por_split": {
+      "train": 1024,
+      "test": 249,
+      "val": 227
+    },
+    "musicas_falsas_por_gerador": {
+      "chirp-v2-xxl-alpha": 200,
+      "chirp-v3": 200,
+      "chirp-v3.5": 200,
+      "udio-120s": 200,
+      "udio-30s": 200
+    },
+    "trechos": 7500,
+    "falhas_leitura": 0
+  },
+  "tempos_s": {
+    "download_fma": 1707.7,
+    "download_sonics": 415.4,
+    "features": 663.5,
+    "ocsvm": 2.8,
+    "binario": 6.5
+  },
+  "ocsvm_auc_media": {
+    "MFCC": 0.84,
+    "PANNs": 0.568
+  },
+  "binario_auc_media_visto": {
+    "MFCC": 0.999,
+    "PANNs": 0.992
+  },
+  "binario_auc_media_nao_visto": {
+    "MFCC": 0.994,
+    "PANNs": 0.93
+  }
+}
