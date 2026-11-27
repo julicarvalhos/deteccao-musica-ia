@@ -1,0 +1,11 @@
+features,gerador,n_reais,n_falsas,AUC,EER,TPR_at_5FPR,FPR_real_teste
+MFCC,chirp-v2-xxl-alpha,249,96,0.367,0.586,0.0,0.044
+MFCC,chirp-v3,249,100,0.541,0.479,0.01,0.044
+MFCC,chirp-v3.5,249,100,0.621,0.398,0.0,0.044
+MFCC,udio-120s,249,100,0.41,0.559,0.0,0.044
+MFCC,udio-30s,249,100,0.5,0.517,0.06,0.044
+PANNs,chirp-v2-xxl-alpha,249,96,0.45,0.514,0.0,0.044
+PANNs,chirp-v3,249,100,0.613,0.41,0.0,0.044
+PANNs,chirp-v3.5,249,100,0.658,0.368,0.0,0.044
+PANNs,udio-120s,249,100,0.592,0.43,0.0,0.044
+PANNs,udio-30s,249,100,0.58,0.426,0.0,0.044

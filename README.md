@@ -24,7 +24,9 @@ binário supervisionado?
 |---|---|
 | `notebooks/parcial5_viabilidade.ipynb` | Análise de viabilidade: download seletivo dos dados, análise exploratória, MFCC e *embeddings* PANNs, OC-SVM *vs.* classificador binário, AUC/EER/TPR@5%FPR e teste de DeLong |
 | `notebooks/parcial5_viabilidade.py` | Mesmo notebook em formato de script (par [jupytext](https://jupytext.readthedocs.io)) |
-| `results/exp1_original/` | Tabelas e figuras do Experimento 1 |
+| `results/exp1_original/` | Tabelas e figuras do Experimento 1 (sem filtro) |
+| `results/exp2_passa_baixa_6khz/` | Tabelas e figuras do Experimento 2 (controle de viés com filtro passa-baixa de 6 kHz) |
+| `CHANGELOG.md` | Histórico das versões do código |
 
 ## Como reproduzir
 
@@ -34,6 +36,13 @@ binário supervisionado?
 4. No final, um arquivo `resultados_parcial5.zip` é baixado com as tabelas e figuras.
 
 Os parâmetros (número de músicas, duração dos trechos, semente etc.) ficam na primeira célula.
+
+| Experimento | Configuração | Arquivo baixado |
+|---|---|---|
+| 1 — original | `LOWPASS_HZ = None` (padrão) | `resultados_parcial5.zip` |
+| 2 — controle de viés | `LOWPASS_HZ = 6000` | `resultados_parcial5_lp6000.zip` |
+
+As duas execuções usam a mesma semente (`SEED = 42`) e, portanto, as mesmas músicas.
 
 ## Experimento 1 — resultados preliminares
 
@@ -53,7 +62,34 @@ cinco versões de gerador do SONICS, em trechos de 10 s a 16 kHz (GPU T4, ~47 mi
 **Principal observação:** os binários generalizam quase perfeitamente para versões não
 vistas, mas todas as músicas sintéticas têm banda limitada a ~7,1 kHz, enquanto as reais
 chegam a 7,6 kHz (`results/exp1_original/figures/rolloff.png`). Isso indica um possível viés
-de formato entre as bases.
+de formato entre as bases, testado no Experimento 2.
+
+## Experimento 2 — controle de viés (filtro passa-baixa de 6 kHz)
+
+Mesma configuração do Experimento 1, mas com um filtro passa-baixa de 6 kHz aplicado a
+**todas** as músicas, abaixo do limite de ~7,1 kHz das sintéticas, para remover a pista de banda.
+
+AUC média:
+
+| Modelo | Exp. 1 (original) | Exp. 2 (filtro 6 kHz) |
+|---|---|---|
+| OC-SVM, MFCC | 0,840 | **0,488** |
+| Binário MFCC, gerador visto | 0,999 | 0,949 |
+| Binário MFCC, gerador não visto | 0,994 | **0,668** |
+| OC-SVM, PANNs | 0,568 | 0,579 |
+| Binário PANNs, gerador não visto | 0,930 | 0,934 |
+
+**Observações:**
+
+- **Com MFCC, o viés de banda foi confirmado.** Sem a pista dos agudos, o binário continua bom
+  no gerador visto, mas cai para 0,59 entre famílias diferentes (Suno ↔ Udio), como prevê a
+  literatura. A OC-SVM com MFCC cai para o acaso, ou seja, o 0,84 do Experimento 1 também
+  dependia da banda.
+- **Com PANNs, o binário continua alto (0,93).** Os *embeddings* separam as bases usando algo
+  abaixo de 6 kHz, possivelmente diferenças de estilo musical entre FMA e SONICS (viés de
+  conteúdo). Testar isso exige músicas reais de estilo semelhante às sintéticas.
+- **H1 continua sem apoio:** depois de remover o viés, nenhum dos métodos generaliza bem com
+  essas representações simples.
 
 ## Dados
 

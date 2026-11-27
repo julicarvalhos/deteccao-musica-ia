@@ -26,6 +26,10 @@
 #    classificador binário treinado com um gerador e testado nos outros.
 # 5. **Métricas** — AUC-ROC, EER, TPR@5%FPR e teste de DeLong.
 #
+# > **Controle de viés:** para repetir tudo com um filtro passa-baixa em todas as músicas,
+# > mude `LOWPASS_HZ = 6000` na célula de configuração e rode de novo (os downloads já feitos
+# > na mesma sessão são reaproveitados).
+#
 # > **Como executar:** `Ambiente de execução → Alterar o tipo de ambiente → GPU (T4)` e depois
 # > `Executar tudo`. Tempo estimado: 40–90 min (a maior parte é download). No final, um arquivo
 # > `resultados_parcial5.zip` é baixado com tabelas e figuras.
@@ -54,13 +58,16 @@ SEG_SECONDS     = 10      # duração de cada trecho
 SEGS_PER_TRACK  = 3       # trechos por música
 FPR_TARGET      = 0.05    # FPR do ponto de operação (TPR@5%FPR)
 OCSVM_NU        = 0.05
+# Controle de viés: filtro passa-baixa aplicado a TODAS as músicas (ex.: 6000 Hz).
+# None = sem filtro. Com filtro, os resultados vão para results_lp<freq>/.
+LOWPASS_HZ      = None
 SEED            = 42
 
 if TEST_MODE:
     N_REAL_TRACKS, N_FAKE_PER_ALGO = 120, 30
 
 DATA = Path("data");    DATA.mkdir(exist_ok=True)
-OUT  = Path("results"); OUT.mkdir(exist_ok=True)
+OUT  = Path("results" if LOWPASS_HZ is None else f"results_lp{LOWPASS_HZ}"); OUT.mkdir(exist_ok=True)
 FIG  = OUT / "figures"; FIG.mkdir(exist_ok=True)
 
 random.seed(SEED)
@@ -89,6 +96,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score, roc_curve
 from sklearn.decomposition import PCA
 from scipy import stats
+from scipy.signal import butter, sosfiltfilt
 
 np.random.seed(SEED)
 print("librosa", librosa.__version__)
@@ -351,6 +359,8 @@ SEG = SR * SEG_SECONDS
 
 def load_segments(path):
     y, _ = librosa.load(path, sr=SR, mono=True)
+    if LOWPASS_HZ:
+        y = sosfiltfilt(butter(8, LOWPASS_HZ, fs=SR, output="sos"), y).astype(np.float32)
     if len(y) < SEG:
         y = np.pad(y, (0, SEG - len(y)))
     rms = np.sqrt(np.mean(y ** 2)) + 1e-9
@@ -644,7 +654,8 @@ with open(OUT / "resumo.json", "w") as f:
     json.dump(summary, f, indent=2, ensure_ascii=False, default=str)
 print(json.dumps(summary, indent=2, ensure_ascii=False, default=str))
 
-shutil.make_archive("resultados_parcial5", "zip", OUT)
+zip_name = "resultados_parcial5" if LOWPASS_HZ is None else f"resultados_parcial5_lp{LOWPASS_HZ}"
+shutil.make_archive(zip_name, "zip", OUT)
 if IN_COLAB:
     from google.colab import files
-    files.download("resultados_parcial5.zip")
+    files.download(zip_name + ".zip")
