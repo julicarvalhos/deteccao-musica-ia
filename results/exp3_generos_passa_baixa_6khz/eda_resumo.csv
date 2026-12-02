@@ -1,0 +1,7 @@
+algorithm,n_musicas,sr_original,duracao_media_s,duracao_min_s,duracao_max_s
+chirp-v2-xxl-alpha,200,16000,79.6,58.3,80.0
+chirp-v3,200,16000,117.9,64.4,120.0
+chirp-v3.5,200,16000,202.4,95.2,240.0
+real,1500,"22050, 44100, 48000",30.0,1.6,30.0
+udio-120s,200,16000,131.1,131.1,131.1
+udio-30s,200,16000,32.8,32.8,32.8

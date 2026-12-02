@@ -26,13 +26,17 @@
 #    classificador binário treinado com um gerador e testado nos outros.
 # 5. **Métricas** — AUC-ROC, EER, TPR@5%FPR e teste de DeLong.
 #
-# > **Controle de viés:** para repetir tudo com um filtro passa-baixa em todas as músicas,
-# > mude `LOWPASS_HZ = 6000` na célula de configuração e rode de novo (os downloads já feitos
-# > na mesma sessão são reaproveitados).
+# **Experimentos** (escolha com `EXPERIMENTO` na célula de configuração):
+#
+# | `EXPERIMENTO` | Músicas reais | Filtro | Objetivo |
+# |---|---|---|---|
+# | 1 | 8 gêneros do FMA | nenhum | Experimento original |
+# | 2 | 8 gêneros do FMA | passa-baixa 6 kHz | Controle de viés de **banda** |
+# | 3 | Pop, Rock, Hip-Hop, Folk, International | passa-baixa 6 kHz | Controle de viés de **conteúdo** (estilo musical) |
 #
 # > **Como executar:** `Ambiente de execução → Alterar o tipo de ambiente → GPU (T4)` e depois
 # > `Executar tudo`. Tempo estimado: 40–90 min (a maior parte é download). No final, um arquivo
-# > `resultados_parcial5.zip` é baixado com tabelas e figuras.
+# > `resultados_<experimento>.zip` é baixado com tabelas e figuras.
 #
 # Nenhum áudio é salvo no repositório: o SONICS tem licença CC BY-NC 4.0 e o FMA tem licenças
 # individuais por faixa. O notebook baixa tudo direto das fontes oficiais.
@@ -58,16 +62,28 @@ SEG_SECONDS     = 10      # duração de cada trecho
 SEGS_PER_TRACK  = 3       # trechos por música
 FPR_TARGET      = 0.05    # FPR do ponto de operação (TPR@5%FPR)
 OCSVM_NU        = 0.05
-# Controle de viés: filtro passa-baixa aplicado a TODAS as músicas (ex.: 6000 Hz).
-# None = sem filtro. Com filtro, os resultados vão para results_lp<freq>/.
-LOWPASS_HZ      = None
 SEED            = 42
+
+# ---- qual experimento rodar (1, 2 ou 3) ----
+EXPERIMENTO     = 3
+
+GENEROS_SONICS = ["Pop", "Rock", "Hip-Hop", "Folk", "International"]
+CONFIG_EXP = {
+    # nome da pasta de resultados        filtro passa-baixa   gêneros das músicas reais
+    1: dict(nome="exp1_original",                  LOWPASS_HZ=None, GENEROS_REAIS=None),
+    2: dict(nome="exp2_passa_baixa_6khz",          LOWPASS_HZ=6000, GENEROS_REAIS=None),
+    3: dict(nome="exp3_generos_passa_baixa_6khz",  LOWPASS_HZ=6000, GENEROS_REAIS=GENEROS_SONICS),
+}
+EXP_NOME      = CONFIG_EXP[EXPERIMENTO]["nome"]
+LOWPASS_HZ    = CONFIG_EXP[EXPERIMENTO]["LOWPASS_HZ"]     # filtro aplicado a TODAS as músicas
+GENEROS_REAIS = CONFIG_EXP[EXPERIMENTO]["GENEROS_REAIS"]  # None = todos os gêneros do fma_small
+print(f"Experimento {EXPERIMENTO}: {EXP_NOME} | filtro: {LOWPASS_HZ} Hz | gêneros: {GENEROS_REAIS or 'todos'}")
 
 if TEST_MODE:
     N_REAL_TRACKS, N_FAKE_PER_ALGO = 120, 30
 
 DATA = Path("data");    DATA.mkdir(exist_ok=True)
-OUT  = Path("results" if LOWPASS_HZ is None else f"results_lp{LOWPASS_HZ}"); OUT.mkdir(exist_ok=True)
+OUT  = Path("results") / EXP_NOME; OUT.mkdir(parents=True, exist_ok=True)
 FIG  = OUT / "figures"; FIG.mkdir(exist_ok=True)
 
 random.seed(SEED)
@@ -176,6 +192,9 @@ def make_synthetic_audio(path, kind, rng, dur=30.0):
     sf.write(path, (y / np.abs(y).max() * 0.8).astype(np.float32), sr)
 
 
+FMA_GENEROS = ["Electronic", "Experimental", "Folk", "Hip-Hop",
+               "Instrumental", "International", "Pop", "Rock"]
+
 tic("download_fma")
 if TEST_MODE:
     rng = np.random.default_rng(SEED)
@@ -183,8 +202,10 @@ if TEST_MODE:
     for i in range(N_REAL_TRACKS):
         p = DATA / "fma" / f"{i:06d}.wav"
         make_synthetic_audio(p, "real", rng)
-        rows.append(dict(track_id=i, artist_id=i // 3, genre=f"g{i % 8}", path=str(p)))
+        rows.append(dict(track_id=i, artist_id=i // 3, genre=FMA_GENEROS[i % 8], path=str(p)))
     real = pd.DataFrame(rows)
+    if GENEROS_REAIS:
+        real = real[real.genre.isin(GENEROS_REAIS)].reset_index(drop=True)
 else:
     extract_members(META_ZIP, ["fma_metadata/tracks.csv"], DATA)
     tracks = pd.read_csv(DATA / "fma_metadata/tracks.csv", index_col=0, header=[0, 1])
@@ -193,7 +214,15 @@ else:
         "track_id": small.index,
         "artist_id": small[("artist", "id")].values,
         "genre": small[("track", "genre_top")].values,
-    }).sample(n=N_REAL_TRACKS, random_state=SEED)
+    })
+    if GENEROS_REAIS:
+        faltando = set(GENEROS_REAIS) - set(meta.genre.unique())
+        assert not faltando, f"Gêneros não encontrados no fma_small: {faltando}"
+        por_genero = N_REAL_TRACKS // len(GENEROS_REAIS)
+        meta = (meta[meta.genre.isin(GENEROS_REAIS)]
+                .groupby("genre").sample(n=por_genero, random_state=SEED))
+    else:
+        meta = meta.sample(n=N_REAL_TRACKS, random_state=SEED)
     meta["member"] = meta.track_id.map(lambda t: f"fma_small/{t // 1000:03d}/{t:06d}.mp3")
     extract_members(FMA_ZIP, meta.member.tolist(), DATA)
     meta["path"] = meta.member.map(lambda m: str(DATA / m))
@@ -210,6 +239,8 @@ real["split"] = real.artist_id.map(split_of)
 real["algorithm"] = "real"
 real["source"] = "real"
 print(real.split.value_counts())
+print(real.genre.value_counts())
+real[["track_id", "artist_id", "genre", "split"]].to_csv(OUT / "musicas_reais.csv", index=False)
 
 # %% [markdown]
 # ## 3. Músicas geradas por IA — SONICS
@@ -504,7 +535,7 @@ def track_scores(mask, seg_scores):
     return d.groupby(["track_id", "algorithm"], as_index=False).score.mean()
 
 # %% [markdown]
-# ## 7. Experimento 1 — OC-SVM treinada só com músicas reais
+# ## 7. Modelo de uma classe — OC-SVM treinada só com músicas reais
 #
 # Configuração fixa nesta etapa preliminar: kernel RBF, `nu = 0.05`, `gamma = "scale"`.
 # O limiar do ponto de operação é o percentil 95 dos escores das músicas **reais de validação**
@@ -518,13 +549,14 @@ va = is_real & (seg_df.split == "val").values
 te_real = is_real & (seg_df.split == "test").values
 te_fake = (~is_real) & (seg_df.split == "test").values
 
-oc_rows, oc_scores, roc_data = [], {}, {}
+oc_rows, oc_scores, roc_data, oc_thr = [], {}, {}, {}
 for feat, Xf in X.items():
     sc = StandardScaler().fit(Xf[tr])
     oc = OneClassSVM(kernel="rbf", nu=OCSVM_NU, gamma="scale").fit(sc.transform(Xf[tr]))
     score = lambda m: -oc.decision_function(sc.transform(Xf[m]))     # maior = mais anômalo
     val_t  = track_scores(va, score(va))
     thr    = np.quantile(val_t.score, 1 - FPR_TARGET)
+    oc_thr[feat] = thr
     real_t = track_scores(te_real, score(te_real))
     fake_t = track_scores(te_fake, score(te_fake))
     oc_scores[feat] = pd.concat([real_t, fake_t], ignore_index=True)
@@ -556,7 +588,7 @@ axes[0].set_ylabel("TPR")
 plt.tight_layout(); plt.savefig(FIG / "roc_ocsvm.png", dpi=200); plt.show()
 
 # %% [markdown]
-# ## 8. Experimento 2 — classificador binário (leave-one-generator-out)
+# ## 8. Classificador binário (leave-one-generator-out)
 #
 # Regressão logística treinada com músicas reais + **um** gerador e testada em todos.
 # A diagonal da matriz é o gerador visto no treino; fora da diagonal, geradores não vistos.
@@ -632,15 +664,47 @@ print("Pares com p < 0,05:", (cmp.p_unilateral < 0.05).sum())
 cmp.groupby("features")[["AUC_OCSVM", "AUC_binario"]].mean().round(3)
 
 # %% [markdown]
-# ## 10. Resumo e exportação
+# ## 10. Análise por gênero das músicas reais de teste
+#
+# Se os modelos estiverem separando **estilos musicais** em vez de real *vs.* IA, alguns gêneros
+# reais serão acusados como falsos com mais frequência. Para cada gênero:
+#
+# * `FPR_OCSVM`: fração das músicas reais desse gênero acima do limiar da OC-SVM (5% esperado);
+# * `escore_binario`: probabilidade média de "falsa" dada pelos 5 binários;
+# * `FPR_binario`: fração acusada como falsa pelos binários com limiar 0,5.
+
+# %%
+genre_of = dict(zip(real.track_id.astype(str), real.genre))
+gen_rows = []
+for feat in X:
+    oc_r = oc_scores[feat][oc_scores[feat].algorithm == "real"].copy()
+    oc_r["genre"] = oc_r.track_id.astype(str).map(genre_of)
+    bn_r = pd.concat([bin_scores[(feat, a)][bin_scores[(feat, a)].algorithm == "real"]
+                      for a in ALGOS], ignore_index=True)
+    bn_r["genre"] = bn_r.track_id.astype(str).map(genre_of)
+    for g, d in oc_r.groupby("genre"):
+        b = bn_r[bn_r.genre == g]
+        gen_rows.append(dict(features=feat, genero=g, n_teste=len(d),
+                             FPR_OCSVM=float(np.mean(d.score > oc_thr[feat])),
+                             escore_binario=float(b.score.mean()),
+                             FPR_binario=float(np.mean(b.score > 0.5))))
+gen_res = pd.DataFrame(gen_rows).round(3)
+gen_res.to_csv(OUT / "analise_por_genero.csv", index=False)
+gen_res.pivot(index="genero", columns="features", values=["FPR_OCSVM", "escore_binario"])
+
+# %% [markdown]
+# ## 11. Resumo e exportação
 
 # %%
 summary = {
+    "experimento": dict(numero=EXPERIMENTO, nome=EXP_NOME, LOWPASS_HZ=LOWPASS_HZ,
+                        GENEROS_REAIS=GENEROS_REAIS),
     "config": dict(N_REAL_TRACKS=N_REAL_TRACKS, N_FAKE_PER_ALGO=N_FAKE_PER_ALGO, SR=SR,
                    SEG_SECONDS=SEG_SECONDS, SEGS_PER_TRACK=SEGS_PER_TRACK, OCSVM_NU=OCSVM_NU,
                    SEED=SEED, TEST_MODE=TEST_MODE, DEVICE=DEVICE),
     "contagens": {
         "musicas_reais_por_split": real.split.value_counts().to_dict(),
+        "musicas_reais_por_genero": real.genre.value_counts().to_dict(),
         "musicas_falsas_por_gerador": fake.algorithm.value_counts().to_dict(),
         "trechos": int(len(seg_df)),
         "falhas_leitura": len(failed),
@@ -654,7 +718,7 @@ with open(OUT / "resumo.json", "w") as f:
     json.dump(summary, f, indent=2, ensure_ascii=False, default=str)
 print(json.dumps(summary, indent=2, ensure_ascii=False, default=str))
 
-zip_name = "resultados_parcial5" if LOWPASS_HZ is None else f"resultados_parcial5_lp{LOWPASS_HZ}"
+zip_name = f"resultados_{EXP_NOME}"
 shutil.make_archive(zip_name, "zip", OUT)
 if IN_COLAB:
     from google.colab import files

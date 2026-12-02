@@ -26,6 +26,7 @@ binário supervisionado?
 | `notebooks/parcial5_viabilidade.py` | Mesmo notebook em formato de script (par [jupytext](https://jupytext.readthedocs.io)) |
 | `results/exp1_original/` | Tabelas e figuras do Experimento 1 (sem filtro) |
 | `results/exp2_passa_baixa_6khz/` | Tabelas e figuras do Experimento 2 (controle de viés com filtro passa-baixa de 6 kHz) |
+| `results/exp3_generos_passa_baixa_6khz/` | Tabelas e figuras do Experimento 3 (filtro de 6 kHz + músicas reais de gêneros semelhantes aos do SONICS) |
 | `CHANGELOG.md` | Histórico das versões do código |
 
 ## Como reproduzir
@@ -37,12 +38,17 @@ binário supervisionado?
 
 Os parâmetros (número de músicas, duração dos trechos, semente etc.) ficam na primeira célula.
 
-| Experimento | Configuração | Arquivo baixado |
-|---|---|---|
-| 1 — original | `LOWPASS_HZ = None` (padrão) | `resultados_parcial5.zip` |
-| 2 — controle de viés | `LOWPASS_HZ = 6000` | `resultados_parcial5_lp6000.zip` |
+O experimento é escolhido pela variável `EXPERIMENTO` na célula de configuração:
 
-As duas execuções usam a mesma semente (`SEED = 42`) e, portanto, as mesmas músicas.
+| `EXPERIMENTO` | Músicas reais | Filtro | Arquivo baixado |
+|---|---|---|---|
+| 1 | 8 gêneros do FMA | nenhum | `resultados_exp1_original.zip` |
+| 2 | 8 gêneros do FMA | passa-baixa 6 kHz | `resultados_exp2_passa_baixa_6khz.zip` |
+| 3 (padrão) | Pop, Rock, Hip-Hop, Folk, International (300 de cada) | passa-baixa 6 kHz | `resultados_exp3_generos_passa_baixa_6khz.zip` |
+
+Todas as execuções usam a mesma semente (`SEED = 42`). Os Experimentos 1 e 2 usam as mesmas
+músicas; o Experimento 3 sorteia as músicas reais apenas entre os cinco gêneros.
+Os Experimentos 1 e 2 foram executados com as versões v1 e v2 do notebook (ver `CHANGELOG.md`).
 
 ## Experimento 1 — resultados preliminares
 
@@ -90,6 +96,31 @@ AUC média:
   conteúdo). Testar isso exige músicas reais de estilo semelhante às sintéticas.
 - **H1 continua sem apoio:** depois de remover o viés, nenhum dos métodos generaliza bem com
   essas representações simples.
+
+## Experimento 3 — controle de viés de conteúdo (gêneros semelhantes + filtro de 6 kHz)
+
+Igual ao Experimento 2, mas as músicas reais são sorteadas apenas entre Pop, Rock, Hip-Hop,
+Folk e International (300 de cada), estilos mais próximos das músicas do SONICS.
+
+AUC média:
+
+| Modelo | Exp. 1 | Exp. 2 | Exp. 3 |
+|---|---|---|---|
+| OC-SVM, MFCC | 0,840 | 0,488 | 0,516 |
+| OC-SVM, PANNs | 0,568 | 0,579 | 0,611 |
+| Binário MFCC, gerador não visto | 0,994 | 0,668 | 0,673 |
+| Binário PANNs, gerador não visto | 0,930 | 0,934 | 0,933 |
+| Binário PANNs, outra família (Suno ↔ Udio) | 0,901 | 0,912 | 0,910 |
+
+**Observações:**
+
+- **O viés de gênero não explica o resultado das PANNs:** com músicas reais de estilos
+  semelhantes, o binário continua em 0,93 e quase nunca acusa músicas reais de nenhum gênero
+  (`analise_por_genero.csv`).
+- Resta um sinal que separa as bases mesmo após o filtro e o controle de gênero. Ele pode vir de
+  artefatos da geração ou de outra diferença de processamento, como a compressão MP3 a 16 kHz
+  do SONICS. O próximo controle é recodificar as músicas reais com as mesmas configurações.
+- A OC-SVM continua próxima do acaso; H1 segue sem apoio.
 
 ## Dados
 

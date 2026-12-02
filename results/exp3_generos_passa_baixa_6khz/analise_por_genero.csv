@@ -1,0 +1,11 @@
+features,genero,n_teste,FPR_OCSVM,escore_binario,FPR_binario
+MFCC,Folk,45,0.067,0.14,0.084
+MFCC,Hip-Hop,21,0.0,0.269,0.248
+MFCC,International,46,0.022,0.201,0.139
+MFCC,Pop,47,0.021,0.208,0.132
+MFCC,Rock,59,0.017,0.134,0.041
+PANNs,Folk,45,0.0,0.03,0.009
+PANNs,Hip-Hop,21,0.048,0.043,0.029
+PANNs,International,46,0.043,0.013,0.004
+PANNs,Pop,47,0.043,0.037,0.017
+PANNs,Rock,59,0.068,0.029,0.02

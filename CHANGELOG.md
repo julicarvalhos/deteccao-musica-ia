@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## v3-controle-generos — 26/11/2026
+
+- Novo seletor `EXPERIMENTO` (1, 2 ou 3) na célula de configuração, que define o filtro
+  passa-baixa (`LOWPASS_HZ`) e os gêneros das músicas reais (`GENEROS_REAIS`).
+- Experimento 3: músicas reais sorteadas apenas entre Pop, Rock, Hip-Hop, Folk e International,
+  em igual número por gênero, com filtro de 6 kHz.
+- Nova análise por gênero das músicas reais de teste (`analise_por_genero.csv`).
+- Lista das músicas reais sorteadas salva em `musicas_reais.csv`.
+- Resultados salvos em `results/<experimento>/` e ZIP `resultados_<experimento>.zip`.
+- Resultados do Experimento 3 em `results/exp3_generos_passa_baixa_6khz/`.
+
 ## v2-controle-vies — 26/11/2026
 
 - Novo parâmetro `LOWPASS_HZ` no notebook: aplica um filtro passa-baixa (Butterworth de
